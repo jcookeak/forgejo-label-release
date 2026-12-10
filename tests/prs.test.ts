@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { findMergedPrs } from "../src/prs.ts";
+import { findFirstReleasePrs, findMergedPrs } from "../src/prs.ts";
 import { HttpForgejoClient, type ForgejoClient } from "../src/forgejo.ts";
 
 const sha = "a".repeat(40);
@@ -135,5 +135,70 @@ describe("baseline discovery", () => {
   it("checks compatibility even for an empty range", async () => {
     const { client } = httpClient([json({}, 404)]);
     await expect(findMergedPrs(client, [])).rejects.toThrow("lookup support failed: 404");
+  });
+});
+
+describe("Stacks landing PRs", () => {
+  const top = "c".repeat(40);
+  const lower = "d".repeat(40);
+  const ref = (number: number, labels: string[], mergeCommitSha: string) => ({
+    number,
+    title: `PR ${number}`,
+    author: "juno",
+    labels,
+    url: "",
+    mergeCommitSha,
+  });
+  const landing = ref(376, ["stacks/landing"], top);
+  const topLayer = ref(375, ["enhancement", "stacks/land"], top);
+  const lowerLayer = ref(374, ["bug"], lower);
+
+  function client(byCommit: Record<string, ReturnType<typeof ref>>) {
+    const listMergedPullRequests = vi.fn(async () => [landing, topLayer, lowerLayer]);
+    const c = {
+      requireCommitPullLookup: vi.fn(async () => {}),
+      getCommitPullRequest: vi.fn(async (sha: string) => byCommit[sha] ?? null),
+      listMergedPullRequests,
+    } as unknown as ForgejoClient;
+    return { c, listMergedPullRequests };
+  }
+
+  it("attributes a commit the lookup gives to a landing PR to the layer merged there", async () => {
+    const { c, listMergedPullRequests } = client({ [top]: landing, [lower]: lowerLayer });
+    const prs = await findMergedPrs(c, [lower, top], ["stacks/landing"]);
+    expect(prs.map((pr) => pr.number)).toEqual([374, 375]);
+    expect(listMergedPullRequests).toHaveBeenCalledOnce();
+  });
+
+  it("matches the landing label case-insensitively", async () => {
+    const { c } = client({ [top]: landing });
+    const prs = await findMergedPrs(c, [top], ["Stacks/Landing"]);
+    expect(prs.map((pr) => pr.number)).toEqual([375]);
+  });
+
+  it("lists merged PRs only when a landing PR turns up", async () => {
+    const { c, listMergedPullRequests } = client({ [lower]: lowerLayer });
+    await findMergedPrs(c, [lower], ["stacks/landing"]);
+    expect(listMergedPullRequests).not.toHaveBeenCalled();
+  });
+
+  it("fails rather than drop a landed commit whose layer PR it can't find", async () => {
+    const orphan = ref(377, ["stacks/landing"], "e".repeat(40));
+    const { c } = client({ ["e".repeat(40)]: orphan });
+    await expect(findMergedPrs(c, ["e".repeat(40)], ["stacks/landing"])).rejects.toThrow(
+      "merged by landing PR #377",
+    );
+  });
+
+  it("keeps a landing PR as it is when no landing labels are configured", async () => {
+    const { c } = client({ [top]: landing });
+    expect((await findMergedPrs(c, [top], [])).map((pr) => pr.number)).toEqual([376]);
+  });
+
+  it("leaves landing PRs out of a first release", () => {
+    const prs = findFirstReleasePrs([landing, topLayer, lowerLayer], new Set([top, lower]), [
+      "stacks/landing",
+    ]);
+    expect(prs.map((pr) => pr.number)).toEqual([375, 374]);
   });
 });

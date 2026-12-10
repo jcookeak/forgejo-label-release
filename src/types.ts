@@ -26,6 +26,7 @@ export interface Inputs {
   pullRequestNumbers?: number[];
   publishTag?: string;
   releaseNotes: string;
+  landingLabels: string[];
 }
 
 export interface PullRequestRef {

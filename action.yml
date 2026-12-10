@@ -19,6 +19,9 @@ inputs:
     description: "Comma or newline separated PR labels that trigger a major bump."
     required: false
     default: "breaking,major,semver:major"
+  landing-labels:
+    description: "Comma or newline separated labels of machine-made landing PRs, such as the Stacks merge queue's. A commit merged by one is attributed to the layer PR merged at the same commit, and first releases leave them out. Defaults to stacks/landing."
+    required: false
   minor-labels:
     description: "Comma or newline separated PR labels that trigger a minor bump."
     required: false

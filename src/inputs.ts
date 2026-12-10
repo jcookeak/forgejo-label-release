@@ -1,4 +1,5 @@
 import type { Runtime } from "./runtime.ts";
+import { DEFAULT_LANDING_LABELS } from "./prs.ts";
 import type { Inputs } from "./types.ts";
 
 function splitList(raw: string | undefined): string[] {
@@ -81,5 +82,9 @@ export function readInputs(rt: Runtime): Inputs {
     draft: parseBool(rt.getInput("draft"), false),
     prerelease: parseBool(rt.getInput("prerelease"), false),
     dryRun: parseBool(rt.getInput("dry-run"), false),
+    landingLabels:
+      rt.getInput("landing-labels") === undefined
+        ? [...DEFAULT_LANDING_LABELS]
+        : splitList(rt.getInput("landing-labels")),
   };
 }

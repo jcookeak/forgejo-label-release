@@ -45,6 +45,7 @@ jobs:
 | `major-labels`     | `breaking,major,semver:major`            | Comma- or newline-separated labels that trigger a major bump.                  |
 | `minor-labels`     | `feature,enhancement,minor,semver:minor` | Labels that trigger a minor bump.                                              |
 | `patch-labels`     | `bug,fix,patch,semver:patch`             | Labels that trigger a patch bump.                                              |
+| `landing-labels`   | `stacks/landing`                         | Labels of machine-made landing PRs (see below).                                |
 | `tag-prefix`       | `v`                                      | Prefix prepended to generated tags.                                            |
 | `release-template` | `.forgejo/release.yml`                   | Path to a GitHub-style changelog config (see below). Missing file = flat list. |
 | `draft`            | `false`                                  | Create the release as a draft.                                                 |
@@ -72,6 +73,10 @@ workflow trust boundaries and safe runner configuration.
 2. Walk the exact local Git range `baseline-tag..target-commitish`. Look up each full SHA through Forgejo's commit-to-PR endpoint and deduplicate PRs. Ordinary commits are ignored; commit messages are never parsed. If there is no baseline (including `baseline-tag: none`), only merged PRs whose merge SHA is reachable from `target-commitish` are considered, using the local Git history.
 3. Collect the labels of every PR. Pick the highest matching bump (major → minor → patch). Label matching is case-insensitive.
 4. If nothing matches, exit with `released=false` and `bump=none`. Otherwise apply the bump to the baseline and create the release.
+
+### Stacks landing PRs
+
+The [Stacks](https://git.homelab.cooke-akaiwa.com/stacks/stacks) merge queue lands a stack through a machine-made landing PR labelled `stacks/landing`, and marks each layer PR merged at its own commit. The top layer and the landing PR then share a merge commit, and Forgejo's commit-to-PR endpoint answers with the landing PR, which carries none of the layer's labels. A commit whose PR carries one of `landing-labels` is therefore attributed to the PR merged at the same commit that does not, so the layer's labels decide the bump and the layer appears in the notes. If no such PR exists, the action fails rather than silently skip the commit. A first release leaves landing PRs out. Set `landing-labels` to a label you never use to turn this off.
 
 ### Automatic discovery checkout requirements
 

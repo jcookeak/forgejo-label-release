@@ -48,10 +48,12 @@ export async function run(rt: Runtime, deps: RunDeps = {}): Promise<void> {
               inputs.targetCommitish,
               rt.getEnv("GITHUB_WORKSPACE"),
             ),
+            inputs.landingLabels,
           )
         : findFirstReleasePrs(
             await client.listMergedPullRequests(),
             await targetAncestors(inputs.targetCommitish, rt.getEnv("GITHUB_WORKSPACE")),
+            inputs.landingLabels,
           );
 
   rt.info(`Found ${prs.length} PR(s) since ${baseline?.tag ?? "the beginning"}.`);
